@@ -8,10 +8,10 @@ An original offline alpine tundra survival game built for the [make.fun Best Sur
 
 ## Highlights
 
-- **Day-Night & Blizzard Survival Loop**: Gather timber, flint, resin, berries, pelts, and herbs across four alpine biomes (Cedar Hollow, Frozen Tarn, Basalt Ridge, Sunken Cairn) by day; defend your fortified camp against Frost-Wolf packs, Alpha Stalkers, and the Hollow-Antler Night-Stag under emerald aurora blizzards by night.
-- **24 Combinatorial Threat-Counter Recipes**: Craft tools, weapons, medicines, Fur Lean-To shelters, Timber Hearths, Basalt Windbreaks (`-60% chill`), Spike Palings (`bleed damage`), Snare Traps, and Cairn Signal Braziers across 4 tiers.
-- **High-Stakes Survival Dilemmas & Dawn Telemetry**: Make live resource-tradeoff choices during mid-night squalls (`WHITEOUT SQUALL · CHOOSE`) and review your 24-hour Vitality, Warmth, Hunger, and Threat telemetry chart each dawn while picking 1 of 3 Dawn Boons across a 12-day rescue expedition.
-- **100% Offline Static Architecture**: Zero network requests, zero `eval`/`new Function`, procedural Web Audio SFX, and 12 clean single-job ES modules under `game/src/`.
+- **Day-Night & Blizzard Survival Loop**: Gather timber, flint, resin, berries, pelts, and herbs across four alpine biomes (Cedar Hollow, Frozen Tarn, Basalt Ridge, Sunken Cairn) by day; defend your fortified North Timber Palisade bastion alongside your loyal Camp Hound against Frost-Wolf packs, Alpha Stalkers, and the Hollow-Antler Night-Stag under emerald-and-magenta aurora blizzards by night.
+- **24 Combinatorial Threat-Counter Recipes**: Craft tools, weapons, medicines, Fur Lean-To shelters, Timber Hearths, Timber Palisade Walls, Basalt Windbreaks (`-60% chill`), Spike Palings (`bleed damage`), Snare Traps, and Cairn Signal Braziers across 4 tiers.
+- **High-Stakes Survival Dilemmas & Dawn Telemetry**: Make live resource-tradeoff choices during mid-night squalls (`WHITEOUT SQUALL · CHOOSE`) and review your 24-hour 5-curve Vitality, Warmth, Hunger, Wall Integrity, and Threat telemetry chart each dawn while picking 1 of 3 Dawn Boons across a 12-day rescue expedition.
+- **100% Offline Static Architecture**: Zero network requests, zero `eval`/`new Function`, procedural Web Audio SFX, and 13 clean single-job ES modules under `game/src/`.
 
 ## Play & Verify Locally
 

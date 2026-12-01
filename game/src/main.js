@@ -17,6 +17,7 @@ import {
   createStructure,
   validatePlacement,
   stokeNearestFire,
+  repairNearestWall,
   getCampWarmthAndShelter,
   updateStructures,
 } from './shelterBuilder.js';
@@ -83,10 +84,11 @@ function createGameState(seed = 1) {
   const clock = createDayNightState(1, 8.5, 'CLEAR');
   const inventory = createInitialInventory();
 
-  // Starter Timber Hearth & Lean-To Shelter at camp center
+  // Starter Fortified Camp: Timber Hearth, Fur Lean-To, North Timber Palisade Wall & Drying Rack
   const structures = [
     createStructure('hearth', 35, -18, 0),
     createStructure('lean_to_shelter', -68, -74, 0),
+    createStructure('palisade_wall', 58, -112, 0.16),
     createStructure('drying_rack', -82, 58, 0),
   ];
 
@@ -207,12 +209,13 @@ function applyShotPreset(s, shot) {
   s.pausedForShot = true;
 
   if (shot === '1' || shot === 'cover') {
-    // SHOT 01 (COVER): Iconic Dusk Outpost — Lean-To Shelter, Hearth, Windbreak, Spike Palings,
-    // felled stump & timber pickup burst, starburst impact sparks, and leaping Frost-Wolves!
+    // SHOT 01 (COVER): Fortified Dusk Alpine Outpost — Amber-Violet Twilight Mountain Skyline,
+    // North Timber Palisade Wall under Breach (62%), Lantern Lean-To, Roaring 3-Layer Hearth,
+    // Glowing Cairn Signal Beacon, Barking Camp Hound, Spike Palings & Leaping Frost-Wolves!
     s.clock = createDayNightState(3, 19.66, 'SNOWFALL');
     s.time = 14.4;
     s.player.x = -76;
-    s.player.y = 32;
+    s.player.y = 42;
     s.player.angle = -0.05;
     s.player.hp = 86;
     s.player.hunger = 74;
@@ -222,109 +225,130 @@ function applyShotPreset(s, shot) {
     s.player.selectedSlot = 6;
     s.player.shelterState = { warmthBoost: 36, windCut: 0.65, lightBonus: 185, nearHearth: true, stagRepelled: false };
     s.camera.x = 24;
-    s.camera.y = 14;
-    s.camera.zoom = 1.24;
+    s.camera.y = -4;
+    s.camera.zoom = 1.22;
     s.stats.cairnsLit = 1;
 
+    const nwWall = createStructure('palisade_wall', -18, -126, -0.18);
+    nwWall.hp = nwWall.maxHp;
+    nwWall.hasLantern = false;
+
+    const northWall = createStructure('palisade_wall', 96, -118, 0.22);
+    northWall.hp = Math.round(northWall.maxHp * 0.62); // 62% BREACH!
+    northWall.hasLantern = true;
+
+    const beacon = createStructure('signal_brazier', -164, -76, 0);
+    beacon.fuel = 96;
+
     s.structures = [
-      createStructure('hearth', 14, 28, 0),
-      createStructure('lean_to_shelter', 12, -96, 0),
-      createStructure('windbreak', -112, -74, -0.34),
-      createStructure('drying_rack', -108, 134, 0),
-      createStructure('spike_palings', 124, -32, 0.36),
-      createStructure('spike_palings', 128, 98, -0.32),
-      createStructure('snare_trap', -216, 132, 0),
+      createStructure('hearth', 8, 34, 0),
+      createStructure('lean_to_shelter', -38, -68, 0),
+      nwWall,
+      northWall,
+      beacon,
+      createStructure('drying_rack', -116, 144, 0),
+      createStructure('spike_palings', 146, -10, 0.32),
+      createStructure('spike_palings', 144, 110, -0.32),
+      createStructure('snare_trap', -226, 138, 0),
     ];
     s.structures[0].fuel = 88;
 
     // Fresh felled cedar stump + freshly gathered timber logs & berries beside survivor!
-    s.world.stumps = [{ x: -206, y: 38 }];
+    s.world.stumps = [{ x: -226, y: 44 }];
     s.world.droppedLoot = [
-      { item: 'timber', x: -160, y: 28 },
-      { item: 'berries', x: -186, y: 70 },
-      { item: 'flint', x: -116, y: -6 },
+      { item: 'timber', x: -176, y: 36 },
+      { item: 'berries', x: -202, y: 84 },
+      { item: 'flint', x: -128, y: -4 },
     ];
     s.floatingTexts = [
-      { x: -146, y: 4, vy: 0, text: '+2 TIMBER  +1 RESIN', color: '#ffe88c', scale: 1.12, life: 1.4, maxLife: 1.55 },
-      { x: 136, y: -86, vy: 0, text: 'PALINGS -22', color: '#ff8a78', scale: 1.04, life: 1.35, maxLife: 1.55 },
+      { x: -214, y: -4, vy: 0, text: '+2 TIMBER  +1 RESIN', color: '#ffe88c', scale: 1.04, life: 1.4, maxLife: 1.55 },
+      { x: 184, y: -62, vy: 0, text: 'PALINGS -22', color: '#ff8a78', scale: 1.02, life: 1.35, maxLife: 1.55 },
     ];
     s.worldBadges = [
-      { x: 14, y: -22, text: 'HEARTH LIT +14°C', bg: '#b85a1c' },
-      { x: -96, y: -124, text: 'WINDBREAK -60% CHILL', bg: '#215f80' },
+      { x: 8, y: -14, text: 'HEARTH LIT +14°C', bg: '#b85a1c', fontSize: 13 },
+      { x: 102, y: -168, text: 'NORTH WALL 62% · BREACH!', bg: '#bd2626', fontSize: 13.5 },
     ];
     s.impactFlashes = [
-      { x: 150, y: -38, radius: 22, color: '#ffe97d' },
+      { x: 168, y: -18, radius: 22, color: '#ffe97d' },
     ];
 
     // Snow bootprints linking felled cedar stump -> Survivor -> Hearth -> Spike Palings!
     s.world.footprints = [
-      { x: -184, y: 36, angle: 0.05, isBeast: false, life: 14, maxLife: 16 },
-      { x: -148, y: 34, angle: 0.05, isBeast: false, life: 14, maxLife: 16 },
-      { x: -112, y: 33, angle: 0.05, isBeast: false, life: 15, maxLife: 16 },
-      { x: -34, y: 26, angle: -0.1, isBeast: false, life: 14, maxLife: 16 },
-      { x: 54, y: 12, angle: -0.35, isBeast: false, life: 13, maxLife: 16 },
-      { x: 86, y: -4, angle: -0.35, isBeast: false, life: 13, maxLife: 16 },
-      { x: 298, y: -56, angle: 3.0, isBeast: true, life: 15, maxLife: 16 },
-      { x: 268, y: -50, angle: 3.0, isBeast: true, life: 15, maxLife: 16 },
+      { x: -194, y: 42, angle: 0.05, isBeast: false, life: 14, maxLife: 16 },
+      { x: -156, y: 42, angle: 0.05, isBeast: false, life: 14, maxLife: 16 },
+      { x: -116, y: 42, angle: 0.05, isBeast: false, life: 15, maxLife: 16 },
+      { x: -32, y: 36, angle: -0.1, isBeast: false, life: 14, maxLife: 16 },
+      { x: 56, y: 18, angle: -0.35, isBeast: false, life: 13, maxLife: 16 },
+      { x: 92, y: 2, angle: -0.35, isBeast: false, life: 13, maxLife: 16 },
+      { x: 306, y: -42, angle: 3.0, isBeast: true, life: 15, maxLife: 16 },
+      { x: 274, y: -36, angle: 3.0, isBeast: true, life: 15, maxLife: 16 },
     ];
 
+    // Loyal Camp Hound beside Hearth barking toward incoming wolf pack!
+    const hound = createCreature('camp_hound', 42, 88, -0.12);
+    hound.barkAlert = true;
+
     // Active leaping Frost-Wolves + Alpha Stalker at the firelight perimeter
-    const w1 = createCreature('frost_wolf', 246, -44, Math.PI - 0.12);
+    const w1 = createCreature('frost_wolf', 256, -34, Math.PI - 0.12);
     w1.state = 'telegraph';
     w1.telegraphProgress = 0.74;
     w1.lungeAngle = Math.PI - 0.12;
     w1.hp = 40;
 
-    const w2 = createCreature('frost_wolf', 248, 120, Math.PI + 0.22);
+    const w2 = createCreature('frost_wolf', 258, 126, Math.PI + 0.22);
     w2.state = 'telegraph';
     w2.telegraphProgress = 0.58;
     w2.lungeAngle = Math.PI + 0.22;
 
-    const alpha = createCreature('alpha_stalker', 362, 36, Math.PI);
+    const alpha = createCreature('alpha_stalker', 370, 44, Math.PI);
     alpha.state = 'stalk';
 
     // Off-screen wolf triggers viewport-rim edge chevron
-    const offWolf = createCreature('frost_wolf', 620, -60, Math.PI);
+    const offWolf = createCreature('frost_wolf', 640, -56, Math.PI);
     offWolf.state = 'stalk';
 
-    s.creatures = [w1, w2, alpha, offWolf];
+    s.creatures = [hound, w1, w2, alpha, offWolf];
     clearNodesNear(s.world, [
       ...s.structures,
       ...s.creatures,
       ...s.world.droppedLoot,
       ...s.world.stumps,
       s.player,
-      { x: -158, y: -14 },
-      { x: -96, y: -124 },
-      { x: 112, y: -88 },
-    ], 84);
+      { x: -214, y: -4 },
+      { x: 108, y: -158 },
+      { x: 162, y: -74 },
+      { x: 56, y: 118 },
+    ], 86);
 
-    // Rich scenic alpine pine & basalt framing along outer edges (zero label collisions!)
+    // Rich scenic alpine pine & craggy basalt framing along outer & left edges (zero sky-band boulders!)
     addScenicForestRing(s.world, [
-      ['cedar', -368, -22],
-      ['resin_pine', -312, 118],
-      ['cedar', -380, 195],
-      ['cedar', -268, 224],
-      ['flint_vein', -142, -210],
-      ['cedar', -255, -205],
-      ['resin_pine', 176, -198],
-      ['cedar', 286, -182],
-      ['cedar', 388, -135],
+      ['cedar', -382, -24],
+      ['resin_pine', -324, 118],
+      ['cedar', -406, 198],
+      ['flint_vein', -348, 224],
+      ['cedar', -266, 232],
+      ['flint_vein', -442, 62],
+      ['cedar', -326, -124],
+      ['resin_pine', 248, -142],
+      ['cedar', 356, -138],
+      ['cedar', 418, -98],
       ['berry_briar', -52, 206],
-      ['herb_tuft', 78, 194],
+      ['herb_tuft', 78, 198],
       ['cedar', -22, 248],
     ], s.rng);
 
-    spawnParticles(s, -198, 28, 16, '#f0be74', 65, 4.4);
-    spawnParticles(s, 152, -38, 16, '#ff9c3b', 90, 4.2);
-    spawnParticles(s, 14, 4, 16, '#ffc856', 54, 4.0);
+    spawnParticles(s, -214, 34, 16, '#f0be74', 65, 4.4);
+    spawnParticles(s, 164, -22, 20, '#ff8e3b', 95, 4.2);
+    spawnParticles(s, 108, -104, 14, '#e09a52', 75, 3.6);
+    spawnParticles(s, 10, 12, 18, '#ffc856', 54, 4.0);
   } else if (shot === '2' || shot === 'night') {
-    // SHOT 02: Deep Blizzard Night + Vibrant Emerald Aurora + Towering Night-Stag + Survival Dilemma Card!
+    // SHOT 02: Deep Blizzard Night + Emerald/Magenta Aurora Curtains + Icy Frost Vignette +
+    // Towering Crystalline Night-Stag + Fortified Camp + Survival Dilemma Card!
     s.clock = createDayNightState(3, 1.33, 'WHITEOUT_SQUALL');
     s.clock.auroraPhase = 1.9;
     s.time = 29.2;
-    s.player.x = -255;
-    s.player.y = 56;
+    s.player.x = -258;
+    s.player.y = 66;
     s.player.angle = -0.35;
     s.player.hp = 68;
     s.player.hunger = 58;
@@ -332,54 +356,65 @@ function applyShotPreset(s, shot) {
     s.player.stamina = 76;
     s.player.torchTimer = 42;
     s.player.shelterState = { warmthBoost: 28, windCut: 0.65, lightBonus: 215, nearHearth: true, stagRepelled: true };
-    s.camera.x = -12;
-    s.camera.y = 14;
+    s.camera.x = -14;
+    s.camera.y = 6;
     s.camera.zoom = 1.18;
 
+    const pal = createStructure('palisade_wall', -154, -46, 0.34);
+    pal.hp = Math.round(pal.maxHp * 0.62);
+
     s.structures = [
-      createStructure('hearth', -194, 62, 0),
-      createStructure('signal_brazier', -356, -24, 0),
-      createStructure('lean_to_shelter', -348, 92, 0),
-      createStructure('spike_palings', -152, -16, 0.45),
+      createStructure('hearth', -196, 68, 0),
+      createStructure('signal_brazier', -362, -16, 0),
+      createStructure('lean_to_shelter', -352, 104, 0),
+      pal,
+      createStructure('spike_palings', -132, 34, 0.45),
     ];
     s.structures[0].fuel = 26;
-    s.structures[1].fuel = 90;
+    s.structures[1].fuel = 92;
 
-    const stag = createCreature('night_stag', -248, -112, 1.55);
+    const hound = createCreature('camp_hound', -288, 144, -1.0);
+    hound.barkAlert = true;
+
+    const stag = createCreature('night_stag', -254, -108, 1.55);
     stag.state = 'telegraph';
     stag.telegraphProgress = 0.65;
     stag.lungeAngle = 1.62;
 
-    const w1 = createCreature('frost_wolf', -394, 184, -0.5);
+    const w1 = createCreature('frost_wolf', -394, 196, -0.5);
     w1.state = 'stalk';
-    const w2 = createCreature('alpha_stalker', -188, 192, -1.9);
+    const w2 = createCreature('alpha_stalker', -184, 198, -1.9);
     w2.state = 'telegraph';
     w2.telegraphProgress = 0.58;
     w2.lungeAngle = -1.9;
 
-    s.creatures = [stag, w1, w2];
+    s.creatures = [hound, stag, w1, w2];
     s.worldBadges = [
-      { x: -356, y: -88, text: 'CAIRN BRAZIER LIT', bg: '#b85c1b' },
+      { x: -362, y: -86, text: 'CAIRN BRAZIER LIT', bg: '#b85c1b', fontSize: 13 },
     ];
     clearNodesNear(s.world, [
       ...s.structures,
       ...s.creatures,
       s.player,
-      { x: -248, y: -112 },
+      { x: -254, y: -108 },
       { x: -250, y: 10 },
     ], 115);
     addScenicForestRing(s.world, [
-      ['cedar', -465, -75],
-      ['cedar', -450, 58],
-      ['resin_pine', -442, 232],
+      ['cedar', -468, -72],
+      ['cedar', -454, 62],
+      ['resin_pine', -446, 232],
     ], s.rng);
+    // Crisp drifting golden fire embers rising against emerald aurora & blizzard night!
+    spawnParticles(s, -196, 32, 20, '#ffd468', 58, 3.8);
+    spawnParticles(s, -362, -56, 18, '#ffab42', 64, 3.6);
     triggerSurvivalDilemma(s, 'whiteout_squall_fuel');
   } else if (shot === '3' || shot === 'craft') {
-    // SHOT 03: Warm Sunlit Alpine Morning + Lean-To Outpost + Placing Cairn Signal Brazier + 24-Recipe Drawer!
+    // SHOT 03: Sunlit Gold-on-Cyan Alpine Morning + Slanted Sunbeams + Fortified Outpost +
+    // Placing Cairn Signal Brazier + Trapped Hare + Camp Hound + 24-Recipe Drawer!
     s.clock = createDayNightState(4, 9.58, 'CLEAR');
     s.time = 8.4;
-    s.player.x = 112;
-    s.player.y = 48;
+    s.player.x = 114;
+    s.player.y = 52;
     s.player.angle = 0.15;
     s.player.hp = 94;
     s.player.hunger = 84;
@@ -398,30 +433,35 @@ function applyShotPreset(s, shot) {
       { item: 'flint_spear', count: 1 },
     ];
     s.camera.x = -24;
-    s.camera.y = 18;
+    s.camera.y = 6;
     s.camera.zoom = 1.18;
 
+    const pal = createStructure('palisade_wall', 252, -124, 0.16);
+    pal.hp = pal.maxHp;
+
     s.structures = [
-      createStructure('hearth', 164, -76, 0),
-      createStructure('lean_to_shelter', 66, -112, 0),
-      createStructure('storage_crate', 74, 124, 0),
-      createStructure('drying_rack', 188, 142, 0),
-      createStructure('snare_trap', 352, 114, 0),
-      createStructure('watch_lantern', 306, -112, 0),
+      createStructure('hearth', 166, -64, 0),
+      createStructure('lean_to_shelter', 66, -102, 0),
+      pal,
+      createStructure('drying_rack', 186, 144, 0),
+      createStructure('snare_trap', 356, 114, 0),
+      createStructure('watch_lantern', 354, -92, 0),
     ];
 
-    const hare = createCreature('snow_hare', 360, 108, 2.8);
+    const hound = createCreature('camp_hound', 72, 122, 0.25);
+    hound.barkAlert = false;
+    const hare = createCreature('snow_hare', 364, 108, 2.8);
     hare.state = 'trapped';
-    const beetle = createCreature('ember_beetle', 402, -44, 1.2);
-    s.creatures = [hare, beetle];
+    const beetle = createCreature('ember_beetle', 410, -40, 1.2);
+    s.creatures = [hound, hare, beetle];
 
-    s.world.stumps = [{ x: 104, y: 102 }];
+    s.world.stumps = [{ x: 106, y: 104 }];
     s.world.droppedLoot = [
-      { item: 'timber', x: 142, y: 94 },
-      { item: 'flint', x: 242, y: 12 },
+      { item: 'timber', x: 146, y: 98 },
+      { item: 'flint', x: 186, y: 36 },
     ];
     s.worldBadges = [
-      { x: 352, y: 70, text: 'SNARE CAUGHT HARE!', bg: '#1b6e47', fontSize: 15.5 },
+      { x: 356, y: 74, text: 'SNARE CAUGHT HARE!', bg: '#1b6e47', fontSize: 15 },
     ];
 
     s.craftDrawerOpen = true;
@@ -432,26 +472,26 @@ function applyShotPreset(s, shot) {
       structureType: 'signal_brazier',
       label: 'Cairn Signal Brazier',
       angle: 0,
-      worldX: 278,
-      worldY: 36,
+      worldX: 300,
+      worldY: 44,
     };
     clearNodesNear(s.world, [
       ...s.structures,
       s.player,
-      { x: 278, y: 36 },
-      { x: 352, y: 114 },
-    ], 86);
+      { x: 282, y: 36 },
+      { x: 356, y: 114 },
+    ], 88);
     addScenicForestRing(s.world, [
-      ['cedar', 228, -212],
-      ['resin_pine', 388, -168],
-      ['cedar', 444, -92],
+      ['cedar', 166, -196],
+      ['resin_pine', 388, -162],
+      ['cedar', 446, -86],
       ['berry_briar', 132, 212],
-      ['flint_vein', 44, -214],
-      ['cedar', -22, -168],
+      ['flint_vein', 44, -204],
+      ['cedar', -22, -162],
       ['cedar', -42, 198],
     ], s.rng);
   } else if (shot === '4' || shot === 'debrief') {
-    // SHOT 04: Dawn Expedition Debrief + 24h Telemetry Chart + Pick 1 of 3 Dawn Boons!
+    // SHOT 04: Rose-Gold Alpine Dawn + 5-Curve 24h Telemetry Chart + Pick 1 of 3 Dawn Boons!
     s.clock = createDayNightState(4, 6.25, 'CLEAR');
     s.time = 41.0;
     s.camera.zoom = 1.18;
@@ -459,9 +499,12 @@ function applyShotPreset(s, shot) {
     s.player.hunger = 62;
     s.player.warmth = 82;
     s.player.stamina = 94;
+    const nw = createStructure('palisade_wall', 96, -110, 0.2);
+    nw.hp = Math.round(nw.maxHp * 0.62);
     s.structures = [
       createStructure('hearth', 0, 0, 0),
       createStructure('lean_to_shelter', -90, -56, 0),
+      nw,
       createStructure('spike_palings', 110, -20, 0.3),
       createStructure('drying_rack', -100, 90, 0),
       createStructure('snare_trap', 140, 110, 0),
@@ -476,7 +519,7 @@ function applyShotPreset(s, shot) {
     s.telemetry.events = sample.events;
     openDawnDebrief(s, false);
     s.telemetry.nightNumber = 3;
-    s.telemetry.nextForecast = 'HIGH WINDS · -19°C';
+    s.telemetry.nextForecast = 'NIGHT 4 FORECAST · BLIZZARD -28°C';
   }
 }
 
@@ -578,8 +621,16 @@ function interactCamp() {
     }
   }
 
-  // 2. Otherwise stoke nearest Hearth / Signal Brazier using 1 Timber
+  // 2. Repair damaged Palisade Wall / Windbreak OR stoke nearest Hearth / Signal Brazier using 1 Timber
   if (countItem(state.inventory, 'timber') >= 1) {
+    const repaired = repairNearestWall(state.structures, state.player, 60);
+    if (repaired) {
+      consumeItems(state.inventory, { timber: 1 });
+      spawnParticles(state, repaired.x, repaired.y - 6, 12, '#e8be78', 110, 3.8);
+      spawnFloatingText(state, repaired.x, repaired.y - 34, `WALL REPAIRED ${Math.round((repaired.hp / repaired.maxHp) * 100)}%`, '#78f0a8', 1.15);
+      audio.playBuild();
+      return;
+    }
     const fire = stokeNearestFire(state.structures, state.player, 42);
     if (fire) {
       consumeItems(state.inventory, { timber: 1 });
@@ -589,7 +640,7 @@ function interactCamp() {
       return;
     }
   }
-  setToast('MOVE NEAR HEARTH WITH TIMBER TO STOKE');
+  setToast('MOVE NEAR HEARTH OR WALL WITH TIMBER [E]');
 }
 
 canvas.addEventListener('pointermove', (e) => {
@@ -881,6 +932,13 @@ function stepSimulation(dt) {
     onPalingThorns(s, c, dmg) {
       spawnFloatingText(state, c.x, c.y - 24, `PALINGS -${dmg}`, '#ff7866', 1.15);
       spawnParticles(state, s.x, s.y, 10, '#e85a5a', 130, 3.8);
+      audio.playHit();
+    },
+    onWallHit(s, c, dmg) {
+      const pct = Math.round((s.hp / s.maxHp) * 100);
+      state.shake = Math.max(state.shake, 7);
+      spawnFloatingText(state, s.x, s.y - 34, `WALL ${pct}% (-${dmg})`, '#ff8668', 1.15);
+      spawnParticles(state, s.x, s.y, 12, '#d89452', 135, 3.8);
       audio.playHit();
     },
     onPlayerHit(c, dmg) {

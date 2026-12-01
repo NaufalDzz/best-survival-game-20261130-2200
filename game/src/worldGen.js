@@ -153,42 +153,111 @@ export function generateAlpineWorld(seed = 1) {
   const snowdrifts = [];
   const iceSheets = [];
   const basaltSlabs = [];
+  const alpineRocks = [];
+  const fallenLogs = [];
   const cairnLandmarks = [];
   const footprints = [];
 
-  // Frozen Tarn glacial ice plates in the east / southeast sector
+  // Organic multi-lobed Frozen Tarn glacial ice shelf in the east / southeast sector
   const iceCenters = [
-    { x: 540, y: 120, rx: 195, ry: 125, rot: 0.22 },
-    { x: 780, y: -40, rx: 165, ry: 110, rot: -0.18 },
-    { x: 640, y: 310, rx: 150, ry: 95, rot: 0.45 },
-    { x: 350, y: 260, rx: 115, ry: 72, rot: -0.3 },
+    { x: 545, y: 128, rx: 215, ry: 138, rot: 0.18 },
+    { x: 780, y: -35, rx: 175, ry: 118, rot: -0.22 },
+    { x: 645, y: 310, rx: 168, ry: 105, rot: 0.36 },
+    { x: 358, y: 274, rx: 126, ry: 78, rot: -0.26 },
   ];
-  for (const plate of iceCenters) {
-    const cracks = [];
-    for (let i = 0; i < 6; i++) {
-      const a = rng() * Math.PI * 2;
-      const len = 30 + rng() * 65;
-      cracks.push({
-        x1: (rng() - 0.5) * plate.rx * 0.7,
-        y1: (rng() - 0.5) * plate.ry * 0.7,
-        x2: Math.cos(a) * len,
-        y2: Math.sin(a) * len,
+  for (let pIdx = 0; pIdx < iceCenters.length; pIdx++) {
+    const plate = iceCenters[pIdx];
+    const outline = [];
+    const verts = 16;
+    for (let v = 0; v < verts; v++) {
+      const a = (Math.PI * 2 * v) / verts;
+      const wobble = 0.84 + Math.sin(a * 3 + pIdx * 1.9) * 0.12 + Math.cos(a * 5 - pIdx * 1.3) * 0.08 + (rng() - 0.5) * 0.08;
+      outline.push({
+        x: Math.cos(a) * plate.rx * wobble,
+        y: Math.sin(a) * plate.ry * wobble,
       });
     }
-    iceSheets.push({ ...plate, cracks });
+    const cracks = [];
+    for (let i = 0; i < 9; i++) {
+      const a = rng() * Math.PI * 2;
+      const len = 34 + rng() * 78;
+      const sx = (rng() - 0.5) * plate.rx * 0.65;
+      const sy = (rng() - 0.5) * plate.ry * 0.65;
+      const mx = sx + Math.cos(a) * len * 0.52 + (rng() - 0.5) * 14;
+      const my = sy + Math.sin(a) * len * 0.52 + (rng() - 0.5) * 14;
+      const ex = sx + Math.cos(a) * len;
+      const ey = sy + Math.sin(a) * len;
+      const ba = a + (rng() > 0.5 ? 0.65 : -0.65);
+      const blen = len * (0.28 + rng() * 0.25);
+      cracks.push({
+        x1: sx, y1: sy, mx, my, x2: ex, y2: ey,
+        bx: mx + Math.cos(ba) * blen,
+        by: my + Math.sin(ba) * blen,
+        bright: i % 2 === 0,
+      });
+    }
+    iceSheets.push({ ...plate, outline, cracks });
   }
 
-  // Basalt Ridge rock slabs to the north
-  for (let i = 0; i < 24; i++) {
-    const angle = -Math.PI * 0.85 + rng() * Math.PI * 0.7;
+  const isOnIce = (x, y, pad = 34) => {
+    for (const plate of iceSheets) {
+      const dx = x - plate.x;
+      const dy = y - plate.y;
+      const c = Math.cos(-plate.rot);
+      const s = Math.sin(-plate.rot);
+      const lx = dx * c - dy * s;
+      const ly = dx * s + dy * c;
+      const nx = lx / (plate.rx + pad);
+      const ny = ly / (plate.ry + pad);
+      if (nx * nx + ny * ny <= 1.05) return true;
+    }
+    return false;
+  };
+
+  // Basalt Ridge rock slabs to the north & west (never on glacial ice!)
+  for (let i = 0; i < 28; i++) {
+    const angle = -Math.PI * 0.95 + rng() * Math.PI * 0.85;
     const dist = 420 + rng() * 1150;
+    const x = Math.cos(angle) * dist;
+    const y = Math.sin(angle) * dist;
+    if (isOnIce(x, y, 48)) continue;
     basaltSlabs.push({
-      x: Math.cos(angle) * dist,
-      y: Math.sin(angle) * dist,
+      x,
+      y,
       rx: 38 + rng() * 58,
       ry: 22 + rng() * 34,
       rot: rng() * Math.PI,
       shade: 0.85 + rng() * 0.3,
+    });
+  }
+
+  // Scattered lichen-dusted alpine rocks & snow-covered fallen timber for ground depth (never on ice!)
+  for (let i = 0; i < 65; i++) {
+    const angle = rng() * Math.PI * 2;
+    const dist = 165 + Math.sqrt(rng()) * (WORLD_RADIUS - 260);
+    const x = Math.cos(angle) * dist;
+    const y = Math.sin(angle) * dist;
+    if (isOnIce(x, y, 36)) continue;
+    alpineRocks.push({
+      x,
+      y,
+      r: 5 + rng() * 11,
+      rot: rng() * Math.PI,
+      hasLichen: rng() < 0.62,
+      lichenHue: rng() < 0.5 ? '#5e9982' : '#c49b54',
+    });
+  }
+  for (let i = 0; i < 24; i++) {
+    const angle = rng() * Math.PI * 2;
+    const dist = 210 + Math.sqrt(rng()) * (WORLD_RADIUS - 360);
+    const x = Math.cos(angle) * dist;
+    const y = Math.sin(angle) * dist;
+    if (isOnIce(x, y, 42)) continue;
+    fallenLogs.push({
+      x,
+      y,
+      len: 26 + rng() * 24,
+      rot: -0.6 + rng() * 1.2,
     });
   }
 
@@ -242,9 +311,10 @@ export function generateAlpineWorld(seed = 1) {
     nodes.push(createResourceNode(nodeId++, g.type, g.x, g.y, rng));
   }
 
-  // Scatter biome-weighted resource nodes throughout the valley
+  // Scatter biome-weighted resource nodes throughout the valley (never on glacial ice!)
   const isClearOfIceAndNodes = (x, y, minDist) => {
     if (Math.hypot(x, y) < 175) return false;
+    if (isOnIce(x, y, 42)) return false;
     for (const n of nodes) {
       if (Math.hypot(x - n.x, y - n.y) < minDist) return false;
     }
@@ -280,6 +350,8 @@ export function generateAlpineWorld(seed = 1) {
     snowdrifts,
     iceSheets,
     basaltSlabs,
+    alpineRocks,
+    fallenLogs,
     cairnLandmarks,
     footprints,
     droppedLoot: [],

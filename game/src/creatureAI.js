@@ -4,6 +4,19 @@
 import { getDayPhase } from './dayNightWeather.js';
 
 export const CREATURE_SPECS = {
+  camp_hound: {
+    type: 'camp_hound',
+    name: 'Camp Hound',
+    hostile: false,
+    companion: true,
+    radius: 15,
+    maxHp: 140,
+    speed: 148,
+    damage: 0,
+    drops: [],
+    detectRange: 420,
+    lungeRange: 0,
+  },
   snow_hare: {
     type: 'snow_hare',
     name: 'Snow Hare',
@@ -86,6 +99,9 @@ export function createCreature(type, x, y, angle = 0) {
     type: spec.type,
     name: spec.name,
     hostile: spec.hostile,
+    companion: !!spec.companion,
+    barkAlert: false,
+    barkTimer: 0,
     x,
     y,
     vx: 0,
@@ -116,6 +132,7 @@ export function createCreature(type, x, y, angle = 0) {
 
 export function spawnInitialWildlife(rng) {
   const creatures = [];
+  creatures.push(createCreature('camp_hound', -12, 46, 0.2));
   const hareSpots = [
     [-280, 145], [295, 165], [160, -290], [-360, -180], [420, 60], [-140, 360],
   ];
@@ -250,6 +267,46 @@ export function updateCreatures(state, dt, callbacks) {
     }
     if (c.state === 'trapped') continue;
 
+    // Loyal Camp Hound companion AI — guards hearth & barks toward incoming predators!
+    if (c.companion) {
+      let nearestThreat = null;
+      let nearestThreatDist = spec.detectRange;
+      for (const other of creatures) {
+        if (!other.hostile) continue;
+        const td = Math.hypot(other.x - c.x, other.y - c.y);
+        if (td < nearestThreatDist) {
+          nearestThreatDist = td;
+          nearestThreat = other;
+        }
+      }
+      const hearth = structures.find((s) => s.type === 'hearth') || player;
+      const anchorX = (player.x * 0.55 + hearth.x * 0.45) + 12;
+      const anchorY = (player.y * 0.55 + hearth.y * 0.45) + 36;
+      const adx = anchorX - c.x;
+      const ady = anchorY - c.y;
+      const adist = Math.hypot(adx, ady);
+      if (adist > 58) {
+        const ang = Math.atan2(ady, adx);
+        c.vx = Math.cos(ang) * c.speed * 0.85;
+        c.vy = Math.sin(ang) * c.speed * 0.85;
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        c.angle = ang;
+      } else {
+        c.vx *= 0.8;
+        c.vy *= 0.8;
+      }
+      if (nearestThreat) {
+        c.angle = Math.atan2(nearestThreat.y - c.y, nearestThreat.x - c.x);
+        c.barkAlert = true;
+        c.barkTimer += dt;
+      } else {
+        c.barkAlert = false;
+        c.barkTimer = 0;
+      }
+      continue;
+    }
+
     // Passive prey AI
     if (!c.hostile) {
       if (dist < spec.detectRange) {
@@ -318,7 +375,7 @@ export function updateCreatures(state, dt, callbacks) {
       c.x += c.vx * dt;
       c.y += c.vy * dt;
 
-      // Check lunge collision with Spike Palings first!
+      // Check lunge collision with Spike Palings or Timber Palisade Walls first!
       let hitPaling = false;
       for (const s of structures) {
         if (s.thornsDamage > 0 && Math.hypot(c.x - s.x, c.y - s.y) < s.thornsRadius) {
@@ -330,6 +387,15 @@ export function updateCreatures(state, dt, callbacks) {
           c.state = 'recover';
           c.stateTimer = 0.9;
           callbacks.onPalingThorns(s, c, s.thornsDamage);
+          hitPaling = true;
+          break;
+        }
+        if (s.wallSegment && s.hp > 0 && Math.hypot(c.x - s.x, c.y - s.y) < s.radius + c.radius + 8) {
+          s.hp = Math.max(0, s.hp - Math.round(c.damage * 0.9));
+          s.hitFlash = 1.0;
+          c.state = 'recover';
+          c.stateTimer = 0.95;
+          if (callbacks.onWallHit) callbacks.onWallHit(s, c, Math.round(c.damage * 0.9));
           hitPaling = true;
           break;
         }

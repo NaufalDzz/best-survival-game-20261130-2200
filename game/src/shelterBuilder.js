@@ -140,6 +140,19 @@ export const STRUCTURE_SPECS = {
     blocksMovement: true,
     counterLabel: 'SHELTER -65%',
   },
+  palisade_wall: {
+    type: 'palisade_wall',
+    name: 'Timber Palisade Wall',
+    radius: 38,
+    maxHp: 260,
+    heatRadius: 0,
+    heatPower: 0,
+    lightRadius: 95,
+    windShelterRadius: 175,
+    wallSegment: true,
+    blocksMovement: true,
+    counterLabel: 'HOLDS PERIMETER',
+  },
 };
 
 let nextStructureId = 1;
@@ -169,7 +182,9 @@ export function createStructure(type, x, y, angle = 0) {
     repelsStag: !!spec.repelsStag,
     wardRadius: spec.wardRadius || 0,
     fuelEfficiencyBonus: spec.fuelEfficiencyBonus || 0,
+    wallSegment: !!spec.wallSegment,
     blocksMovement: !!spec.blocksMovement,
+    hasLantern: spec.type === 'palisade_wall',
     cureTimer: 0,
     readyItems: type === 'drying_rack' ? 2 : 0,
     snaredPrey: false,
@@ -213,6 +228,35 @@ export function stokeNearestFire(structures, player, amount = 45) {
   if (!best) return null;
   best.fuel = Math.min(best.maxFuel, best.fuel + amount);
   return best;
+}
+
+export function repairNearestWall(structures, player, amount = 55) {
+  let best = null;
+  let bestDist = 125;
+  for (const s of structures) {
+    if (!s.wallSegment && s.type !== 'spike_palings' && s.type !== 'windbreak') continue;
+    if (s.hp >= s.maxHp) continue;
+    const d = Math.hypot(s.x - player.x, s.y - player.y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = s;
+    }
+  }
+  if (!best) return null;
+  best.hp = Math.min(best.maxHp, best.hp + amount);
+  return best;
+}
+
+export function getWallIntegrityPct(structures) {
+  const walls = structures.filter((s) => s.wallSegment || s.type === 'windbreak');
+  if (walls.length === 0) return 100;
+  let minPct = 100;
+  for (const w of walls) {
+    if (w.maxHp > 0) {
+      minPct = Math.min(minPct, Math.round((Math.max(0, w.hp) / w.maxHp) * 100));
+    }
+  }
+  return minPct;
 }
 
 export function getCampWarmthAndShelter(structures, x, y) {

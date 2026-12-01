@@ -6,6 +6,7 @@ import { getDayPhase, getClockLabel, getAmbientTemperature } from './dayNightWea
 import { getBiomeAt, EXPEDITION_DAYS } from './worldGen.js';
 import { canAffordChoice } from './survivalDecisions.js';
 import { getOffscreenThreatWarnings } from './creatureAI.js';
+import { getWallIntegrityPct } from './shelterBuilder.js';
 
 const INK = '#10141a';
 const SLATE_BG = 'rgba(34, 38, 43, 0.94)';
@@ -216,6 +217,23 @@ function drawItemIcon(ctx, itemId, cx, cy, size = 18) {
     ctx.stroke();
     rrect(ctx, -13, -9, 26, 5, 2);
     ctx.fillStyle = '#b3703c';
+    ctx.fill();
+    ctx.stroke();
+  } else if (itemId === 'palisade_wall') {
+    for (const sx of [-9, -3, 3, 9]) {
+      ctx.beginPath();
+      ctx.moveTo(sx - 2.6, 10);
+      ctx.lineTo(sx - 2.6, -7);
+      ctx.lineTo(sx, -12);
+      ctx.lineTo(sx + 2.6, -7);
+      ctx.lineTo(sx + 2.6, 10);
+      ctx.closePath();
+      ctx.fillStyle = '#a86a3a';
+      ctx.fill();
+      ctx.stroke();
+    }
+    rrect(ctx, -12, -2, 24, 4, 1);
+    ctx.fillStyle = '#784724';
     ctx.fill();
     ctx.stroke();
   } else if (itemId === 'spike_palings') {
@@ -433,10 +451,11 @@ export function renderHud(ctx, state, viewW, viewH) {
 
     const hasShelter = structures.some((s) => s.type === 'lean_to_shelter' || s.type === 'windbreak');
     const hasPalings = structures.some((s) => s.type === 'spike_palings');
+    const wallPct = getWallIntegrityPct(structures);
     const goals = [
       { done: hasShelter && hasPalings, text: 'Fortify Shelter & Spike Palings' },
       { done: state.stats.cairnsLit >= 1, text: `Light Cairn Beacons (${state.stats.cairnsLit}/3)` },
-      { done: state.stats.wolvesWarded >= 4, text: 'Repel Dusk Wolf Raid' },
+      { done: false, text: wallPct < 90 ? `Hold North Wall (${wallPct}% · Repair)` : 'Repel Dusk Wolf Raid' },
     ];
     ctx.font = '800 12px "Trebuchet MS", sans-serif';
     for (let i = 0; i < goals.length; i++) {
@@ -555,22 +574,24 @@ export function renderHud(ctx, state, viewW, viewH) {
   ctx.textBaseline = 'middle';
   ctx.fillText('N', mmCx, mmY + 9);
 
-  // Action Buttons right below Minimap
-  const btnW = mmSize;
-  const btnH = 30;
-  const craftBtnY = mmY + mmSize + 8;
-  drawSlatePanel(ctx, mmX, craftBtnY, btnW, btnH, 8, state.craftDrawerOpen ? '#78e8a8' : BRASS, state.craftDrawerOpen ? 'rgba(34, 72, 56, 0.95)' : SLATE_CARD);
-  ctx.font = '800 12px "Trebuchet MS", sans-serif';
-  ctx.fillStyle = CREAM;
-  ctx.fillText('[C] CRAFT (24)', mmX + btnW * 0.5, craftBtnY + btnH * 0.5 + 0.5);
-  hitRegions.push({ id: 'toggle_craft', x: mmX, y: craftBtnY, w: btnW, h: btnH });
+  // Action Buttons right below Minimap (hidden when Dilemma or Debrief modal is open so ZERO overlap!)
+  if (!state.activeDilemma && !state.telemetry.active) {
+    const btnW = mmSize;
+    const btnH = 30;
+    const craftBtnY = mmY + mmSize + 8;
+    drawSlatePanel(ctx, mmX, craftBtnY, btnW, btnH, 8, state.craftDrawerOpen ? '#78e8a8' : BRASS, state.craftDrawerOpen ? 'rgba(34, 72, 56, 0.95)' : SLATE_CARD);
+    ctx.font = '800 12px "Trebuchet MS", sans-serif';
+    ctx.fillStyle = CREAM;
+    ctx.fillText('[C] CRAFT (24)', mmX + btnW * 0.5, craftBtnY + btnH * 0.5 + 0.5);
+    hitRegions.push({ id: 'toggle_craft', x: mmX, y: craftBtnY, w: btnW, h: btnH });
 
-  const audioBtnY = craftBtnY + btnH + 6;
-  drawSlatePanel(ctx, mmX, audioBtnY, btnW, 26, 8, '#668099', SLATE_CARD);
-  ctx.font = '800 11px "Trebuchet MS", sans-serif';
-  ctx.fillStyle = MUTED;
-  ctx.fillText(state.audioMuted ? '[M] SFX: OFF' : '[M] SFX: ON', mmX + btnW * 0.5, audioBtnY + 13.5);
-  hitRegions.push({ id: 'toggle_audio', x: mmX, y: audioBtnY, w: btnW, h: 26 });
+    const audioBtnY = craftBtnY + btnH + 6;
+    drawSlatePanel(ctx, mmX, audioBtnY, btnW, 26, 8, '#668099', SLATE_CARD);
+    ctx.font = '800 11px "Trebuchet MS", sans-serif';
+    ctx.fillStyle = MUTED;
+    ctx.fillText(state.audioMuted ? '[M] SFX: OFF' : '[M] SFX: ON', mmX + btnW * 0.5, audioBtnY + 13.5);
+    hitRegions.push({ id: 'toggle_audio', x: mmX, y: audioBtnY, w: btnW, h: 26 });
+  }
 
   // =========================================================================
   // 4. OFF-SCREEN DIRECTIONAL THREAT CHEVRONS (Tightly clamped to 18px viewport rim!)
@@ -708,12 +729,27 @@ export function renderHud(ctx, state, viewW, viewH) {
     const dx = 16;
     drawSlatePanel(ctx, dx, dy, dw, dh, 14, '#70ccf2', 'rgba(17, 27, 39, 0.96)');
 
-    // GIANT 34px warm gold header for crisp 252x160 bottom-cell readability!
+    // Crisp 24.5px warm gold header + Tier Progress Pill with generous spacing (ZERO overlap!)
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = '900 34px "Georgia", "Trebuchet MS", serif';
+    ctx.font = '900 24.5px "Georgia", "Trebuchet MS", serif';
     ctx.fillStyle = '#ffdf8c';
-    ctx.fillText('CRAFTING · 24 RECIPES', dx + 18, dy + 30);
+    ctx.fillText('CRAFTING · 24 RECIPES', dx + 18, dy + 28);
+
+    // Compact Tier Progress Pill
+    const tierTxt = `TIER 2 · ${Math.min(24, 6 + structures.length * 2)}/24`;
+    ctx.font = '900 10.5px "Trebuchet MS", sans-serif';
+    const twP = ctx.measureText(tierTxt).width + 14;
+    const tpX = dx + dw - 46 - twP;
+    rrect(ctx, tpX, dy + 16, twP, 22, 6);
+    ctx.fillStyle = 'rgba(26, 62, 74, 0.95)';
+    ctx.fill();
+    ctx.strokeStyle = '#6ec8eb';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#d4f6ff';
+    ctx.textAlign = 'center';
+    ctx.fillText(tierTxt, tpX + twP * 0.5, dy + 27.5);
 
     // Close [X] button
     const closeX = dx + dw - 38;
@@ -951,17 +987,17 @@ export function renderHud(ctx, state, viewW, viewH) {
   // =========================================================================
   if (state.telemetry.active) {
     const t = state.telemetry;
-    // Soft sunrise veil behind panel
-    ctx.fillStyle = 'rgba(10, 17, 27, 0.56)';
+    // Translucent alpine dawn veil so rose-gold mountain horizon glows around edges
+    ctx.fillStyle = 'rgba(12, 16, 26, 0.42)';
     ctx.fillRect(0, 0, viewW, viewH);
 
     const pw = Math.min(viewW - 48, 1020);
     const ph = Math.min(viewH - 44, 690);
     const px0 = (viewW - pw) * 0.5;
     const py0 = (viewH - ph) * 0.5;
-    drawSlatePanel(ctx, px0, py0, pw, ph, 16, '#f0be60', 'rgba(16, 26, 38, 0.96)');
+    drawSlatePanel(ctx, px0, py0, pw, ph, 16, '#f0be60', 'rgba(15, 24, 36, 0.96)');
 
-    // GIANT 38px Headline for 252x160 bottom-cell readability!
+    // GIANT 44px Headline for 252x160 bottom-cell readability!
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.font = '900 13px "Trebuchet MS", sans-serif';
@@ -974,7 +1010,7 @@ export function renderHud(ctx, state, viewW, viewH) {
       py0 + 28,
     );
 
-    ctx.font = '900 45px "Georgia", "Trebuchet MS", serif';
+    ctx.font = '900 44px "Georgia", "Trebuchet MS", serif';
     ctx.fillStyle = '#ffdc80';
     ctx.fillText(
       t.isGameOver ? 'FROSTCAIRN DEBRIEF · RETRY' : 'DAWN DEBRIEF · PICK 1 OF 3',
@@ -982,12 +1018,12 @@ export function renderHud(ctx, state, viewW, viewH) {
       py0 + 66,
     );
 
-    // Next Day Forecast badge top-right
-    const fcText = `FORECAST: ${t.nextForecast}`;
-    ctx.font = '900 14px "Trebuchet MS", sans-serif';
+    // Next Night Storm Forecast badge top-right (clean single label, ZERO double-colon!)
+    const fcText = t.nextForecast.includes('FORECAST') ? t.nextForecast : `FORECAST · ${t.nextForecast}`;
+    ctx.font = '900 13.5px "Trebuchet MS", sans-serif';
     const fcW = ctx.measureText(fcText).width + 26;
     rrect(ctx, px0 + pw - fcW - 26, py0 + 22, fcW, 34, 8);
-    ctx.fillStyle = '#1e3952';
+    ctx.fillStyle = '#1b3650';
     ctx.fill();
     ctx.strokeStyle = '#6ad4ff';
     ctx.lineWidth = 2;
@@ -996,7 +1032,7 @@ export function renderHud(ctx, state, viewW, viewH) {
     ctx.textAlign = 'center';
     ctx.fillText(fcText, px0 + pw - 26 - fcW * 0.5, py0 + 39.5);
 
-    // === 24-HOUR TELEMETRY CHART ===
+    // === 24-HOUR 5-CURVE TELEMETRY CHART ===
     const gx = px0 + 28;
     const gy = py0 + 102;
     const gw = pw - 56;
@@ -1009,9 +1045,9 @@ export function renderHud(ctx, state, viewW, viewH) {
     ctx.stroke();
 
     const samples = t.samples.length >= 2 ? t.samples : [
-      { hourLabel: '06:00', hp: 100, warmth: 80, hunger: 90, threat: 10 },
-      { hourLabel: '19:00', hp: 90, warmth: 65, hunger: 75, threat: 60 },
-      { hourLabel: '06:00', hp: 85, warmth: 82, hunger: 64, threat: 15 },
+      { hourLabel: '06:00', hp: 100, warmth: 80, hunger: 90, wall: 100, threat: 10 },
+      { hourLabel: '19:00', hp: 90, warmth: 65, hunger: 75, wall: 78, threat: 60 },
+      { hourLabel: '06:00', hp: 85, warmth: 82, hunger: 64, wall: 62, threat: 15 },
     ];
 
     const plotL = gx + 48;
@@ -1021,13 +1057,13 @@ export function renderHud(ctx, state, viewW, viewH) {
     const plotW = plotR - plotL;
     const plotH = plotB - plotT;
 
-    // Shaded LONG NIGHT blizzard danger band (indices 42%..84%)
+    // Shaded LONG NIGHT blizzard danger band (indices 42%..84%) — label cleanly in empty lower-left shaded band!
     ctx.fillStyle = 'rgba(56, 138, 198, 0.14)';
     ctx.fillRect(plotL + plotW * 0.42, plotT, plotW * 0.42, plotH);
-    ctx.font = '800 11px "Trebuchet MS", sans-serif';
+    ctx.font = '800 10.5px "Trebuchet MS", sans-serif';
     ctx.fillStyle = '#7ad6ff';
-    ctx.textAlign = 'center';
-    ctx.fillText('LONG NIGHT BLIZZARD WINDOW', plotL + plotW * 0.63, plotB - 12);
+    ctx.textAlign = 'left';
+    ctx.fillText('LONG NIGHT BLIZZARD WINDOW', plotL + plotW * 0.435, plotB - 10);
 
     // Horizontal gridlines & Y ticks
     ctx.strokeStyle = 'rgba(130, 165, 198, 0.16)';
@@ -1044,37 +1080,38 @@ export function renderHud(ctx, state, viewW, viewH) {
       ctx.fillText(`${v}%`, plotL - 8, y + 1);
     }
 
-    // Legend along top of chart
+    // 5-Curve Legend along top of chart (including WALL INTEGRITY!)
     const series = [
       { key: 'hp', label: 'VITALITY', color: '#f25c5c' },
       { key: 'warmth', label: 'WARMTH', color: '#ff9c3b' },
       { key: 'hunger', label: 'HUNGER', color: '#f0cf56' },
+      { key: 'wall', label: 'WALL INTEGRITY', color: '#6be8a8' },
       { key: 'threat', label: 'THREAT PEAK', color: '#6be4ff' },
     ];
     let lx = plotL;
     ctx.textAlign = 'left';
-    ctx.font = '900 12.5px "Trebuchet MS", sans-serif';
+    ctx.font = '900 12px "Trebuchet MS", sans-serif';
     for (const s of series) {
       ctx.fillStyle = s.color;
-      ctx.fillRect(lx, gy + 13, 16, 5);
+      ctx.fillRect(lx, gy + 13, 15, 5);
       ctx.fillStyle = CREAM;
-      ctx.fillText(s.label, lx + 22, gy + 16);
-      lx += ctx.measureText(s.label).width + 44;
+      ctx.fillText(s.label, lx + 20, gy + 16);
+      lx += ctx.measureText(s.label).width + 38;
     }
 
-    // Plot thick smooth telemetry lines WITH subtle translucent area fills for 252x160 chart punch!
     const fillAlphas = {
-      hp: 'rgba(242, 92, 92, 0.13)',
-      warmth: 'rgba(255, 156, 59, 0.15)',
-      hunger: 'rgba(240, 207, 86, 0.08)',
-      threat: 'rgba(107, 228, 255, 0.16)',
+      hp: 'rgba(242, 92, 92, 0.11)',
+      warmth: 'rgba(255, 156, 59, 0.13)',
+      hunger: 'rgba(240, 207, 86, 0.06)',
+      wall: 'rgba(107, 232, 168, 0.11)',
+      threat: 'rgba(107, 228, 255, 0.14)',
     };
     for (const s of series) {
-      // Translucent area under curve
       ctx.beginPath();
       for (let i = 0; i < samples.length; i++) {
         const x = plotL + (i / (samples.length - 1)) * plotW;
-        const y = plotB - (Math.max(0, Math.min(100, samples[i][s.key])) / 100) * plotH;
+        const val = samples[i][s.key] ?? 100;
+        const y = plotB - (Math.max(0, Math.min(100, val)) / 100) * plotH;
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -1084,28 +1121,28 @@ export function renderHud(ctx, state, viewW, viewH) {
       ctx.fillStyle = fillAlphas[s.key];
       ctx.fill();
 
-      // Thick crisp line
       ctx.beginPath();
       for (let i = 0; i < samples.length; i++) {
         const x = plotL + (i / (samples.length - 1)) * plotW;
-        const y = plotB - (Math.max(0, Math.min(100, samples[i][s.key])) / 100) * plotH;
+        const val = samples[i][s.key] ?? 100;
+        const y = plotB - (Math.max(0, Math.min(100, val)) / 100) * plotH;
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.strokeStyle = s.color;
-      ctx.lineWidth = 4.4;
+      ctx.lineWidth = s.key === 'wall' ? 3.8 : 4.2;
       ctx.lineJoin = 'round';
       ctx.stroke();
     }
 
-    // Event callout markers on telemetry chart (cleanly anchored to their exact curves with ZERO overlap)
+    // Event callout markers on telemetry chart
     for (const ev of t.events || []) {
       const idx = Math.min(samples.length - 1, Math.max(0, ev.sampleIdx));
       const ex = plotL + (idx / (samples.length - 1)) * plotW;
-      const val = samples[idx][ev.series || 'threat'];
+      const val = samples[idx][ev.series || 'threat'] ?? 50;
       const ey = plotB - (val / 100) * plotH;
       ctx.strokeStyle = ev.color;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.moveTo(ex, plotB);
@@ -1113,16 +1150,16 @@ export function renderHud(ctx, state, viewW, viewH) {
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.beginPath();
-      ctx.arc(ex, ey, 5.2, 0, Math.PI * 2);
+      ctx.arc(ex, ey, 5.0, 0, Math.PI * 2);
       ctx.fillStyle = ev.color;
       ctx.fill();
       ctx.strokeStyle = INK;
       ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      ctx.font = '900 11px "Trebuchet MS", sans-serif';
+      ctx.font = '900 10.5px "Trebuchet MS", sans-serif';
       const lw = ctx.measureText(ev.label).width + 14;
-      const boxX = ex + (ev.dx || 0) - lw * 0.5;
+      const boxX = Math.max(plotL + 4, Math.min(plotR - lw - 4, ex + (ev.dx || 0) - lw * 0.5));
       const boxY = Math.max(plotT + 4, Math.min(plotB - 38, ey + (ev.dy || -26)));
       rrect(ctx, boxX, boxY, lw, 20, 5);
       ctx.fillStyle = '#152230';
@@ -1147,11 +1184,12 @@ export function renderHud(ctx, state, viewW, viewH) {
 
     // === NIGHT SURVIVAL SUMMARY STRIP ===
     const stY = gy + gh + 14;
+    const wallHeld = getWallIntegrityPct(structures);
     const statsItems = [
-      { k: 'CAMP BUILT', v: `${structures.length} STRUCTURES`, c: '#ffd170' },
-      { k: 'PREDATORS WARDED', v: `${state.stats.wolvesWarded} WOLVES`, c: '#ff7d70' },
+      { k: 'NORTH WALL HELD', v: `${wallHeld}% INTEGRITY`, c: '#6be8a8' },
+      { k: 'WOLF RAID REPELLED', v: `${state.stats.wolvesWarded} WOLVES`, c: '#ff7d70' },
       { k: 'NIGHT DILEMMA', v: state.stats.dilemmaOutcome || 'HEARTH STOKED', c: '#6be4ff' },
-      { k: 'SIGNAL CAIRNS', v: `${state.stats.cairnsLit} / 3 LIT`, c: '#72f0a8' },
+      { k: 'SIGNAL CAIRNS', v: `${state.stats.cairnsLit} / 3 LIT`, c: '#ffd170' },
     ];
     const sw = (gw - 30) / 4;
     for (let i = 0; i < statsItems.length; i++) {
@@ -1164,10 +1202,10 @@ export function renderHud(ctx, state, viewW, viewH) {
       ctx.lineWidth = 1.6;
       ctx.stroke();
       ctx.textAlign = 'center';
-      ctx.font = '800 11px "Trebuchet MS", sans-serif';
+      ctx.font = '800 10.5px "Trebuchet MS", sans-serif';
       ctx.fillStyle = '#9ab3ca';
       ctx.fillText(si.k, sx + sw * 0.5, stY + 16);
-      ctx.font = '900 16px "Trebuchet MS", sans-serif';
+      ctx.font = '900 15.5px "Trebuchet MS", sans-serif';
       ctx.fillStyle = si.c;
       ctx.fillText(si.v, sx + sw * 0.5, stY + 37);
     }
@@ -1196,27 +1234,37 @@ export function renderHud(ctx, state, viewW, viewH) {
       ctx.fillText('SELECT 1 OF 3 DAWN BOONS FOR DAY ' + clock.day, gx, boonY + 10);
 
       const bw = (gw - 28) / 3;
-      const bh = Math.max(150, py0 + ph - boonY - 46);
+      const bh = Math.max(152, py0 + ph - boonY - 46);
       const cardTop = boonY + 26;
       for (let i = 0; i < t.boonChoices.length; i++) {
         const b = t.boonChoices[i];
         const bx = gx + i * (bw + 14);
         drawSlatePanel(ctx, bx, cardTop, bw, bh, 12, b.accent, 'rgba(26, 40, 56, 0.96)');
 
-        // Giant Boon stat badge
+        // Giant Boon stat badge + carved icon medallion
         rrect(ctx, bx + 14, cardTop + 14, bw - 28, 34, 7);
         ctx.fillStyle = b.accent;
         ctx.fill();
         ctx.strokeStyle = INK;
         ctx.lineWidth = 2.2;
         ctx.stroke();
-        ctx.font = '900 17px "Trebuchet MS", sans-serif';
+        ctx.font = '900 16.5px "Trebuchet MS", sans-serif';
         ctx.fillStyle = '#11161c';
         ctx.textAlign = 'center';
-        ctx.fillText(b.badge, bx + bw * 0.5, cardTop + 31.5);
+        ctx.fillText(b.badge, bx + bw * 0.5 + 10, cardTop + 31.5);
+
+        // Bespoke vector icon medallion inset on left of badge
+        ctx.beginPath();
+        ctx.arc(bx + 32, cardTop + 31, 13, 0, Math.PI * 2);
+        ctx.fillStyle = '#182433';
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        drawItemIcon(ctx, b.icon || 'flint_axe', bx + 32, cardTop + 31, 13);
 
         // Giant boon title
-        ctx.font = '900 22px "Georgia", "Trebuchet MS", serif';
+        ctx.font = '900 21px "Georgia", "Trebuchet MS", serif';
         ctx.fillStyle = CREAM;
         ctx.fillText(b.title, bx + bw * 0.5, cardTop + 70);
 

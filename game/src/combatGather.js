@@ -72,8 +72,9 @@ export function performSwingAction(state, aimAngle, audio) {
 
   let hitSomething = false;
 
-  // 1. Check hostile/prey creature hits inside forward arc
+  // 1. Check hostile/prey creature hits inside forward arc (never hit Camp Hound!)
   for (const c of creatures) {
+    if (c.companion) continue;
     const dx = c.x - player.x;
     const dy = c.y - player.y;
     const d = Math.hypot(dx, dy);
