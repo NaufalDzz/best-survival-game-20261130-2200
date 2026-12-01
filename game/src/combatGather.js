@@ -1,5 +1,5 @@
-// combatGather.js — Responsive melee swings, resource harvesting, hitstop, screen shake,
-// floating pickup/damage callouts, particle bursts, dodge roll, and item consumption.
+// combatGather.js — Responsive melee swings, torch arc sweeps, resource harvesting, hitstop,
+// screen shake, floating pickup/damage callouts, particle bursts, dodge roll, and item consumption.
 
 import { ITEMS, addItemToInventory, countItem } from './craftingRecipes.js';
 
@@ -41,11 +41,11 @@ export function getBestWeaponStats(player, inventory) {
   let stagMult = 1.0;
 
   if (countItem(inventory, 'silver_spear') > 0) {
-    damage = 44;
-    range = 104;
+    damage = 46;
+    range = 106;
     stagMult = 2.0;
   } else if (countItem(inventory, 'flint_spear') > 0) {
-    damage = 30;
+    damage = 32;
     range = 98;
   } else if (countItem(inventory, 'flint_axe') > 0) {
     damage = 22;
@@ -53,7 +53,7 @@ export function getBestWeaponStats(player, inventory) {
   }
 
   if (countItem(inventory, 'flint_axe') > 0) gatherMult = Math.max(gatherMult, 1.55);
-  if (countItem(inventory, 'iron_pick') > 0) gatherMult = Math.max(gatherMult, 1.75);
+  if (countItem(inventory, 'iron_pick') > 0) gatherMult = Math.max(gatherMult, 1.85);
 
   damage = Math.round(damage * (player.boons.damageMult || 1));
   gatherMult *= player.boons.gatherMult || 1;
@@ -82,7 +82,8 @@ export function performSwingAction(state, aimAngle, audio) {
     const angDiff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - aimAngle), Math.cos(Math.atan2(dy, dx) - aimAngle)));
     if (angDiff > 1.08) continue;
 
-    const dmg = Math.round(stats.damage * (c.type === 'night_stag' ? stats.stagMult : 1));
+    const isApex = c.type === 'frost_stag' || c.type === 'glaciation_stalker';
+    const dmg = Math.round(stats.damage * (isApex ? stats.stagMult : 1));
     c.hp -= dmg;
     c.hitFlash = 1.0;
     const push = 165;
@@ -92,7 +93,7 @@ export function performSwingAction(state, aimAngle, audio) {
 
     state.hitstop = 0.045;
     state.shake = Math.max(state.shake, 7);
-    spawnParticles(state, c.x, c.y, 10, '#f25c5c', 150, 4);
+    spawnParticles(state, c.x, c.y, 10, player.torchTimer > 0 ? '#ff9d3b' : '#f25c5c', 150, 4);
     spawnFloatingText(state, c.x, c.y - 24, `-${dmg}`, '#ff7866', 1.15);
     audio.playHit();
     hitSomething = true;
@@ -145,7 +146,6 @@ export function performSwingAction(state, aimAngle, audio) {
           audio.playPickup();
         }
       } else {
-        // Immediate chip pickup feedback even before felling
         const firstYield = node.yields[0];
         if (firstYield && node.hp <= node.maxHp * 0.55 && node.hp + harvestDmg > node.maxHp * 0.55) {
           addItemToInventory(inventory, firstYield.item, 1);
@@ -185,6 +185,7 @@ export function useInventorySlot(state, slotIdx, audio) {
     slot.count -= 1;
     if (slot.count <= 0) state.inventory[slotIdx] = null;
     state.player.torchTimer = def.torchDuration * (state.player.boons.fuelMult ? 1.5 : 1.0);
+    state.player.resolve = Math.min(100, (state.player.resolve || 80) + 12);
     spawnFloatingText(state, state.player.x, state.player.y - 32, 'RESIN TORCH LIT', '#ffae47', 1.15);
     audio.playFireIgnite();
     return true;
@@ -197,13 +198,23 @@ export function useInventorySlot(state, slotIdx, audio) {
     if (def.hp) state.player.hp = Math.max(1, Math.min(state.player.maxHp, state.player.hp + def.hp));
     if (def.warmth) state.player.warmth = Math.min(100, state.player.warmth + def.warmth);
     if (def.stamina) state.player.stamina = Math.min(100, state.player.stamina + def.stamina);
+    if (def.resolve) state.player.resolve = Math.min(100, (state.player.resolve || 80) + def.resolve);
     if (def.curesFrost) state.player.frostbite = false;
+    if (def.wardBurst) {
+      for (const c of state.creatures) {
+        if (c.hostile && Math.hypot(c.x - state.player.x, c.y - state.player.y) < 340) {
+          c.state = 'flee';
+        }
+      }
+      spawnParticles(state, state.player.x, state.player.y - 12, 24, '#ffae47', 190, 4.5);
+    }
 
     const tags = [];
     if (def.hunger) tags.push(`+${def.hunger} HUNGER`);
     if (def.warmth) tags.push(`+${def.warmth} WARMTH`);
+    if (def.resolve) tags.push(`+${def.resolve} RESOLVE`);
     if (def.hp && def.hp > 0) tags.push(`+${def.hp} HP`);
-    spawnFloatingText(state, state.player.x, state.player.y - 34, tags.join(' '), '#79e8a8', 1.12);
+    spawnFloatingText(state, state.player.x, state.player.y - 34, tags.slice(0, 2).join(' '), '#79e8a8', 1.12);
     audio.playPickup();
     return true;
   }

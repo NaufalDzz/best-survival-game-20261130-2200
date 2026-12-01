@@ -1,17 +1,18 @@
-# FROSTCAIRN: LONG NIGHT — Alpine Wilderness Survival Game
+# FROSTCAIRN: LONG NIGHT v3 — Alpine Wilderness Survival Game
 
 [![make.fun competition](https://make.fun/badge/best-survival-game-20261130-2200.svg)](https://make.fun/bounty/best-survival-game-20261130-2200)
 [![make.fun rank](https://make.fun/badge/best-survival-game-20261130-2200/NaufalDzz/best-survival-game-20261130-2200/rank.svg)](https://make.fun/bounty/best-survival-game-20261130-2200)
 [![make.fun reward](https://make.fun/badge/best-survival-game-20261130-2200/NaufalDzz/best-survival-game-20261130-2200/reward.svg)](https://make.fun/bounty/best-survival-game-20261130-2200)
 
-An original offline alpine tundra survival game built for the [make.fun Best Survival Game](https://make.fun/bounty/best-survival-game-20261130-2200) competition.
+An original offline 2.5D alpine wilderness survival game built for the [make.fun Best Survival Game](https://make.fun/bounty/best-survival-game-20261130-2200) competition.
 
-## Highlights
+## Highlights (v3)
 
-- **Day-Night & Blizzard Survival Loop**: Gather timber, flint, resin, berries, pelts, and herbs across four alpine biomes (Cedar Hollow, Frozen Tarn, Basalt Ridge, Sunken Cairn) by day; defend your fortified North Timber Palisade bastion alongside your loyal Camp Hound against Frost-Wolf packs, Alpha Stalkers, and the Hollow-Antler Night-Stag under emerald-and-magenta aurora blizzards by night.
-- **24 Combinatorial Threat-Counter Recipes**: Craft tools, weapons, medicines, Fur Lean-To shelters, Timber Hearths, Timber Palisade Walls, Basalt Windbreaks (`-60% chill`), Spike Palings (`bleed damage`), Snare Traps, and Cairn Signal Braziers across 4 tiers.
-- **High-Stakes Survival Dilemmas & Dawn Telemetry**: Make live resource-tradeoff choices during mid-night squalls (`WHITEOUT SQUALL · CHOOSE`) and review your 24-hour 5-curve Vitality, Warmth, Hunger, Wall Integrity, and Threat telemetry chart each dawn while picking 1 of 3 Dawn Boons across a 12-day rescue expedition.
-- **100% Offline Static Architecture**: Zero network requests, zero `eval`/`new Function`, procedural Web Audio SFX, and 13 clean single-job ES modules under `game/src/`.
+- **5 Interlocking Vitals & 24h Alpine Weather Forecast**: Manage `HEALTH`, `HUNGER`, `WARMTH`, `STAMINA`, and `RESOLVE` (with live `HEARTH SHELTER`, `HOUND BOND`, `TORCH WARD`, and `BLIZZARD CHILL` status pills) while planning ahead using the live 24h weather strip (`DUSK -18°C → SQUALL -34°C → AURORA -29°C → DAWN -8°C`).
+- **36 Craftable Recipes across 6 Categories & 18 Buildable Camp Structures**: Craft tools, weapons, rations, medicines, and 18 distinct structures across `TOOLS (6)`, `SHELTER (6)`, `DEFENSE (6)`, `COOKING (6)`, `MEDICINE (6)`, and `BEACONS (6)` — including Timber Hearth, Basalt Windbreak, Spike Palings, Drying Rack, Timber Palisade Wall, Basalt Ember Kiln, Watchtower Brazier, Wolf Pitfall Trap, Ice-Catcher Still, Smoke Ward Totem, Pelt Tanning Frame, Snowshoe Rack, Supply Cache, Lantern Post, Boiling Cauldron, Signal Cairn, Stone Bastion Gate, and Aurora Resonator.
+- **5 Distinct Alpine Biomes & 12 Fauna / Night Horrors**: Explore `CEDAR HOLLOW`, `CRACKED TARN`, `BASALT RIDGE`, `WOLF TIMBERLINE`, and `FROSTCAIRN SUMMIT` on the tactical 5-biome minimap while countering 12 distinct species (`Timber Wolf`, `Alpha Direwolf`, `Frost Stag Boss`, `Snow Hare`, `Caribou`, `Ptarmigan`, `Cave Bear`, `Snow Lynx`, `Ice Wraith`, `Ravener Owl`, `Glaciation Stalker`, and your loyal `Camp Hound`).
+- **High-Stakes Survival Dilemmas & Dawn Career Chronicle**: Resolve asymmetric blizzard tradeoff dilemmas during aurora whiteout sieges, then review your 24-hour 5-curve telemetry graph (`VITALITY`, `WARMTH`, `HUNGER`, `RESOLVE`, `THREAT`), Expedition Codex progress, and Pick 1 of 3 Dawn Boons across a 12-day rescue expedition.
+- **100% Offline Static Architecture**: Zero network requests, zero `eval`/`new Function`, procedural Web Audio SFX, and 13 modular ES files under `game/src/`.
 
 ## Play & Verify Locally
 

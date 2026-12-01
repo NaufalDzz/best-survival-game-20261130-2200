@@ -1,5 +1,5 @@
 // dayNightWeather.js — Alpine 24-hour day-night cycle, temperature & wind chill model,
-// blizzard squalls, aurora borealis ribbons, and visibility radius tied to camp fires.
+// 24h weather forecast strip, blizzard squalls, aurora borealis ribbons, and visibility radius.
 
 export const DAY_DURATION_SEC = 180; // 3 real minutes per full 24h alpine day
 
@@ -11,6 +11,7 @@ export const WEATHER_STATES = {
     windSpeed: 18,
     snowRate: 0.2,
     chillMult: 0.85,
+    resolveDrain: 0.0,
   },
   CRISP_WIND: {
     id: 'CRISP_WIND',
@@ -19,6 +20,7 @@ export const WEATHER_STATES = {
     windSpeed: 48,
     snowRate: 0.55,
     chillMult: 1.15,
+    resolveDrain: 0.12,
   },
   SNOWFALL: {
     id: 'SNOWFALL',
@@ -27,6 +29,7 @@ export const WEATHER_STATES = {
     windSpeed: 68,
     snowRate: 0.9,
     chillMult: 1.35,
+    resolveDrain: 0.28,
   },
   WHITEOUT_SQUALL: {
     id: 'WHITEOUT_SQUALL',
@@ -35,6 +38,7 @@ export const WEATHER_STATES = {
     windSpeed: 112,
     snowRate: 1.5,
     chillMult: 1.75,
+    resolveDrain: 0.68,
   },
 };
 
@@ -51,7 +55,7 @@ export function createDayNightState(day = 1, hour = 8.5, weatherId = 'CLEAR') {
     auroraPhase: 0,
     nightSurvivedPending: false,
     lastSampleHour: Math.floor(hour),
-    dawnForecast: 'HIGH WINDS -19°C',
+    dawnForecast: 'NIGHT 4 FORECAST · BLIZZARD -28°C',
   };
 }
 
@@ -80,9 +84,9 @@ export function getDuskFactor(hour) {
 
 export function getAuroraIntensity(clock) {
   const light = getSunLightLevel(clock.hour);
-  if (light > 0.35) return 0;
-  const nightDepth = 1 - light / 0.35;
-  return Math.min(1, nightDepth * (0.65 + 0.35 * Math.sin(clock.auroraPhase * 0.7)));
+  if (light > 0.42) return 0;
+  const nightDepth = 1 - light / 0.42;
+  return Math.min(1, nightDepth * (0.68 + 0.32 * Math.sin(clock.auroraPhase * 0.7)));
 }
 
 export function getAmbientTemperature(clock, biome) {
@@ -92,6 +96,29 @@ export function getAmbientTemperature(clock, biome) {
   const biomeMod = biome ? biome.tempOffset : 0;
   const weatherMod = clock.weather.tempMod;
   return Math.round(baseTemp + dayEscalation + biomeMod + weatherMod);
+}
+
+export function get24hWeatherForecast(clock, liveTemp = null) {
+  // Crisp 4-window alpine forecast strip for top HUD: DUSK -> SQUALL -> AURORA -> DAWN
+  const esc = Math.max(0, clock.day - 3);
+  const h = clock.hour;
+  const activeIdx = (h >= 17.5 && h < 21.5)
+    ? 0
+    : (h >= 21.5 || h < 2.2)
+      ? 1
+      : (h >= 2.2 && h < 5.5)
+        ? 2
+        : 3;
+
+  const temps = [-(18 + esc), -(34 + esc), -(29 + esc), -(8 + esc)];
+  if (typeof liveTemp === 'number') temps[activeIdx] = liveTemp;
+
+  return [
+    { id: 'dusk', label: `DUSK ${temps[0]}°C`, tone: '#ffaa4a', active: activeIdx === 0 },
+    { id: 'squall', label: `SQUALL ${temps[1]}°C`, tone: '#6ce2ff', active: activeIdx === 1 },
+    { id: 'aurora', label: `AURORA ${temps[2]}°C`, tone: '#58f0c8', active: activeIdx === 2 },
+    { id: 'dawn', label: `DAWN ${temps[3]}°C`, tone: '#ffd87a', active: activeIdx === 3 },
+  ];
 }
 
 export function getClockLabel(hour) {
@@ -105,8 +132,8 @@ export function getNextDayForecast(day) {
     'CLEAR SKIES · -6°C',
     'RIDGE GALE · -14°C',
     'HIGH WINDS · -19°C',
-    'BLIZZARD FRONT · -27°C',
-    'AURORA FREEZE · -31°C',
+    'BLIZZARD FRONT · -28°C',
+    'AURORA FREEZE · -32°C',
   ];
   return forecasts[day % forecasts.length];
 }
